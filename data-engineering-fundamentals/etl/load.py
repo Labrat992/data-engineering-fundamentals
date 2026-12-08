@@ -2,8 +2,55 @@ import polars as pl
 from psycopg import Connection
 
 
-def load_trips(conn: Connection, trips: pl.DataFrame) -> int:
-    """Append accepted trips and return the number written."""
-    # TODO: Write the selected columns to raw.yellow_taxi_trips. The pipeline
-    # owns the transaction. PostgreSQL generates the trip_id for each row.
-    raise NotImplementedError("Load TODO: append accepted trips to PostgreSQL.")
+TRIP_COLUMNS = [
+    "vendor_id",
+    "pickup_datetime",
+    "dropoff_datetime",
+    "passenger_count",
+    "trip_distance",
+    "pickup_location_id",
+    "dropoff_location_id",
+    "payment_type",
+    "fare_amount",
+    "tip_amount",
+    "total_amount",
+]
+
+
+def load_trips(
+    conn: Connection,
+    trips: pl.DataFrame
+) -> int:
+
+    columns = ", ".join(TRIP_COLUMNS)
+
+    with conn.cursor() as cursor:
+
+        with cursor.copy(
+            f"COPY raw.yellow_taxi_trips ({columns}) FROM STDIN"
+        ) as copy:
+
+            for row in trips.select(TRIP_COLUMNS).iter_rows():
+                copy.write_row(row)
+
+    return trips.height
+
+
+def load_zones(
+    conn: Connection,
+    zones: list[tuple]
+) -> int:
+
+    with conn.cursor() as cursor:
+
+        cursor.executemany(
+            """
+            INSERT INTO raw.taxi_zones
+                (location_id, borough, zone, service_zone)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (location_id) DO NOTHING
+            """,
+            zones,
+        )
+
+        return cursor.rowcount

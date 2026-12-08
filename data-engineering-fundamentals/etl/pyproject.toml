@@ -14,4 +14,4 @@ dev = ["pytest==8.4.2"]
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["tests/smoke"]
+testpaths = ["tests/smoke", "tests/acceptance"]
